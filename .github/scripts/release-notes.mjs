@@ -9,8 +9,19 @@ if (!version || !out) {
 	process.exit(1);
 }
 
-const decodeEntities = text => text
-	.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/* Plain text of an item: everything from a "<" up to the next ">" is dropped and neither bracket is ever kept, so
+   the notes can't carry HTML (a regex replace done once would turn "<<b>b>" into "<b>"). &lt;, &gt; and &amp; stay
+   encoded: Markdown shows them as the characters, while decoding them could turn text back into markup. */
+function plainText(html) {
+	let text = '';
+	let inTag = false;
+	for (const char of html) {
+		if (char === '<') inTag = true;
+		else if (char === '>') inTag = false;
+		else if (!inTag) text += char;
+	}
+	return text.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
 
 const html = readFileSync('changelog.html', 'utf8');
 const marker = `<div class="update"><div>${version}</div>`;
@@ -21,7 +32,7 @@ if (start < 0) {
 }
 const end = html.indexOf('<div class="update">', start + marker.length);
 const items = [...html.slice(start, end < 0 ? undefined : end).matchAll(/<li>([\s\S]*?)<\/li>/g)]
-	.map(match => decodeEntities(match[1].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim())
+	.map(match => plainText(match[1]).replace(/\s+/g, ' ').trim())
 	.filter(Boolean);
 if (items.length === 0) {
 	console.error(`::error::the changelog entry for ${version} has no items`);

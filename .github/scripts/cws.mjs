@@ -132,7 +132,7 @@ const allSet = names => names.every(name => env[name]);
 const getToken = allSet(wifVars) ? federatedToken
 	: env.CWS_SERVICE_ACCOUNT_KEY ? () => serviceAccountToken(env.CWS_SERVICE_ACCOUNT_KEY)
 	: allSet(oauthVars) ? refreshTokenGrant
-	: fail(`set ${wifVars.join(' and ')}, or CWS_SERVICE_ACCOUNT_KEY, or all of ${oauthVars.join(', ')}`);
+	: fail('no complete set of Chrome Web Store credentials: see the comment at the top of .github/scripts/cws.mjs');
 const publishType = env.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH';
 if (!['DEFAULT_PUBLISH', 'STAGED_PUBLISH'].includes(publishType)) fail(`unknown CWS_PUBLISH_TYPE ${publishType}`);
 
