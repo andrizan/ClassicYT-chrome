@@ -41,8 +41,8 @@ Source code and issues: https://github.com/andrizan/ClassicYT-chrome
 **Category**
 Fun
 
-**Single Purpose**
-Restores the classic YouTube layout and lets the user hide or change individual elements of YouTube pages.
+**Single Purpose** (Privacy tab)
+ClassicYT restores the classic look of the YouTube website: it restyles and rearranges YouTube pages (smaller player, the older video page layout, classic logos and icons) and lets the user hide individual YouTube page elements they don't want. It only changes how YouTube pages look and works only on YouTube.
 
 **Primary Language**
 English (the extension also ships Bahasa Indonesia)
@@ -51,23 +51,29 @@ English (the extension also ships Bahasa Indonesia)
 
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
-| Store Icon | 128×128 PNG | ✅ Ready | `images/128.png` |
-| Screenshot 1 | 1280×800 or 640×400 | ⬜ Not created | |
-| Screenshot 2 | 1280×800 or 640×400 | ⬜ Not created | |
-| Screenshot 3 | 1280×800 or 640×400 | ⬜ Not created | |
-| Small Promo Tile | 440×280 | ⬜ Not created | |
+| Store Icon | 128×128 PNG | ✅ Ready | `store/1-store-icon-128x128/store-icon.png` (copy of `images/128.png`) |
+| Screenshot 1 | 1280×800 PNG | ✅ Ready | `store/2-screenshots-1280x800-localized-and-global/1-video-page.png` |
+| Screenshot 2 | 1280×800 PNG | ✅ Ready | `store/2-screenshots-1280x800-localized-and-global/2-channel-page.png` |
+| Screenshot 3 | 1280×800 PNG | ✅ Ready | `store/2-screenshots-1280x800-localized-and-global/3-settings.png` |
+| Screenshot 4 | 1280×800 PNG | ✅ Ready | `store/2-screenshots-1280x800-localized-and-global/4-dark-theme.png` |
+| Small Promo Tile | 440×280 PNG | ✅ Ready | `store/3-small-promo-tile-440x280/small-promo-tile.png` |
+| Marquee Promo Tile | 1400×560 PNG | ✅ Ready | `store/4-marquee-promo-tile-1400x560/marquee-promo-tile.png` |
+
+The folders under `store/` are numbered in the order of the dashboard fields; the files inside are numbered in upload order. The four screenshots go into both "Localized screenshots" (required for the listing language, English) and "Global screenshots". All images except the icon are 24-bit PNG without alpha, as the store requires. The promo images use the extension's icon and name only, no YouTube logo.
 
 ### Screenshot Notes
-1. A video page with the small player, the rearranged video info and the old like/dislike icons.
-2. The home page with a classic logo and the chosen number of thumbnails per row.
-3. The settings popup (General tab).
+Taken on YouTube (signed out) with the extension's defaults plus the 2013 logo, hidden promotions and hidden country code. The videos shown are Blender open movies and the official Blender channel (CC BY content); the related videos column is whatever YouTube recommended at the time.
+1. Video page (Big Buck Bunny): small player, classic logo, rearranged video info with views and likes bar, old like/dislike icons, autoplay toggle back in the related column.
+2. Channel page (Blender, Videos tab): classic channel header and grid.
+3. The settings popup (General tab) over a video page, with a caption.
+4. Dark theme on the channel home page.
 
 ## Permissions Justification
 
 | Permission | Type | Justification |
 |------------|------|---------------|
-| `storage` | permissions | Saves the user's choices from the settings popup (which classic changes are on, logo, player size, language) so they apply on every YouTube page and on the user's other computers through Chrome sync. It also remembers that the changelog should be shown after an update. |
-| `https://*.youtube.com/*` | host_permissions (content scripts) | The extension restyles YouTube pages: it injects the stylesheet and scripts that restore the classic layout and hide the elements the user switched off. It runs on no other site. |
+| `storage` | permissions | ClassicYT uses storage to save the user's own settings from the extension's popup (which classic changes are on, the chosen logo, player size, thumbnails per row and language), so they apply on every YouTube page and, when Chrome sync is on, on the user's other computers. It also stores one flag so the changelog is shown once after an update. No browsing data or personal data is stored. |
+| `https://*.youtube.com/*` | host permission (content scripts) | ClassicYT only works on YouTube. The content scripts match https://*.youtube.com/* (embedded players are excluded) so the extension can inject its stylesheet and scripts into YouTube pages: they restyle the page to the classic layout, rearrange the video information and hide the elements the user turned off. Page content is read only inside the browser to make these changes; nothing is stored or sent anywhere. The extension does not run on any other website. |
 
 Remote code: none. All scripts are part of the package; nothing is downloaded or evaluated at runtime.
 
@@ -75,9 +81,9 @@ Remote code: none. All scripts are part of the package; nothing is downloaded or
 
 ### Data Collection
 
-**Does the extension collect user data?** No
+**Does the extension collect user data?** No. In the dashboard none of the nine data types is checked.
 
-ClassicYT reads the YouTube page only to change how it looks, inside the user's browser. Nothing is sent to the developer or to third parties, and there is no analytics or telemetry. Settings are stored with `chrome.storage.sync`, i.e. by Chrome itself in the user's profile and Google account sync.
+ClassicYT reads the YouTube page only to change how it looks, inside the user's browser. Nothing is sent to the developer or to third parties, and there is no analytics or telemetry. The only thing it stores is its own settings, with `chrome.storage.sync`, i.e. by Chrome itself in the user's profile and Google account sync. The privacy policy below says the same, which covers the store's requirement that even local handling is disclosed.
 
 ### Data Use Certification
 - [x] Data is NOT sold to third parties
@@ -87,7 +93,7 @@ ClassicYT reads the YouTube page only to change how it looks, inside the user's 
 ## Privacy Policy
 
 **Privacy Policy URL**
-Not required for an extension that collects no data, but recommended. A short public page (for example a `PRIVACY.md` in the repository) stating that ClassicYT collects, stores and transmits no personal data is enough.
+https://github.com/andrizan/ClassicYT-chrome/blob/master/PRIVACY.md (source: [`PRIVACY.md`](PRIVACY.md); live once it is pushed to `master`)
 
 ## Distribution
 
