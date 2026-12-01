@@ -5,7 +5,7 @@ const aspectRatio = Number((window.screen.width / window.screen.height).toFixed(
 const playerSize = { width: 853, height: Math.ceil(853 / aspectRatio) };
 
 /* Resolves with the settings once they are loaded; main.js (document_idle) waits for it. */
-const settingsReady = storage.get(['reduxSettings', 'queueDisplayChangelog']).then(result => {
+const settingsReady = storage.get('reduxSettings').then(result => {
 	const { settings, changed } = withDefaults(result.reduxSettings);
 	if (changed) storage.set({ reduxSettings: settings });
 
@@ -15,16 +15,17 @@ const settingsReady = storage.get(['reduxSettings', 'queueDisplayChangelog']).th
 	playerSize.height = Math.ceil(playerSize.width / aspectRatio);
 	logoExtension = settings.classicLogoChoice === 'XL' ? 'png' : 'svg';
 	addCustomStyles();
-
-	//display changelog if there was an update
-	if (result.queueDisplayChangelog) {
-		browser.runtime.sendMessage({ message: 'displayChangelog' });
-	}
 	return settings;
 });
 
+//display the changelog if there was an update (the flag is set by background.js); kept off the styles' critical path
+chrome.storage.local.get('queueDisplayChangelog').then(({ queueDisplayChangelog }) => {
+	//no reply is expected, so a message port that closes without one isn't an error
+	if (queueDisplayChangelog) chrome.runtime.sendMessage({ message: 'displayChangelog' }).catch(() => {});
+}).catch(error => log(error, true));
+
 //apply the thumbnails-per-row slider without a page refresh
-browser.storage.onChanged.addListener((changes, area) => {
+chrome.storage.onChanged.addListener((changes, area) => {
 	const updated = changes.reduxSettings?.newValue;
 	if (area !== 'sync' || !updated || !reduxSettings || updated.gridItems == reduxSettings.gridItems) return;
 	reduxSettings.gridItems = updated.gridItems;
@@ -166,7 +167,7 @@ function addCustomStyles() {
 		ytd-topbar-logo-renderer > #logo,
 		#start > #masthead-logo,
 		#masthead > #masthead-logo {
-			content: url('${browser.runtime.getURL(`/images/${reduxSettings.classicLogoChoice}logo.${logoExtension}`)}') !important;
+			content: url('${chrome.runtime.getURL(`/images/${reduxSettings.classicLogoChoice}logo.${logoExtension}`)}') !important;
 			width: 72px !important;
 			padding: 18px 14px 18px 16px !important;
 		}
@@ -174,7 +175,7 @@ function addCustomStyles() {
 		html[dark] ytd-topbar-logo-renderer > #logo,
 		html[dark] #start > #masthead-logo,
 		html[dark] #masthead > #masthead-logo {
-			content: url('${browser.runtime.getURL(`/images/${reduxSettings.classicLogoChoice}logo-dark.${logoExtension}`)}') !important;
+			content: url('${chrome.runtime.getURL(`/images/${reduxSettings.classicLogoChoice}logo-dark.${logoExtension}`)}') !important;
 			width: 72px !important;
 			padding: 18px 14px 18px 16px !important;
 		}
@@ -603,13 +604,13 @@ function addCustomStyles() {
 		}
 		/*MISC*/
 		.badge-style-type-verified > yt-icon {
-			content: url(${browser.runtime.getURL('/images/verified1.png')});
+			content: url(${chrome.runtime.getURL('/images/verified1.png')});
 			width: 12px !important;
 			height: 9px !important;
 			margin-bottom: 1px !important;
 		}
 		.badge-style-type-verified > yt-icon:hover {
-			content: url(${browser.runtime.getURL('/images/verified2.png')});
+			content: url(${chrome.runtime.getURL('/images/verified2.png')});
 			width: 12px !important;
 			height: 9px !important;
 			margin-bottom: 1px !important;
@@ -692,7 +693,7 @@ function addCustomStyles() {
 		#subscribe-button > ytd-button-renderer:not(.style-primary) yt-button-shape > button:not(.ytSpecButtonShapeNextTonal):not([page-subtype="subscriptions"] #subscribe-button yt-button-shape > button)::before,
 		yt-subscribe-button-view-model button:not(.ytSpecButtonShapeNextTonal)::before,
 		yt-flexible-actions-view-model .ytFlexibleActionsViewModelAction > button-view-model > button.ytSpecButtonShapeNextFilled::before {
-				content: url('${browser.runtime.getURL('/images/sub-icon.png')}');
+				content: url('${chrome.runtime.getURL('/images/sub-icon.png')}');
 				background-size: auto !important;
 				width: 16px !important;
 				padding-top: 2px !important;
@@ -1347,7 +1348,7 @@ function addCustomStyles() {
 		`,
 		classicLikesStyle: () => `
 		#endpoint[href="/playlist?list=LL"] yt-icon:first-of-type {
-			content: url('${browser.runtime.getURL('/images/like.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/like.png')}') !important;
 			filter: contrast(0);
 			opacity: 0.66;
 			height: 17px !important;
@@ -1362,7 +1363,7 @@ function addCustomStyles() {
 		ytd-video-primary-info-renderer #top-level-buttons-computed > ytd-toggle-button-renderer:first-of-type > a > yt-icon-button > #button > yt-icon,
 		#segmented-like-button yt-icon,
 		like-button-view-model yt-icon {
-			content: url('${browser.runtime.getURL('/images/like.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/like.png')}') !important;
 			filter: contrast(0);
 			opacity: 0.66;
 			height: 17px !important;
@@ -1374,7 +1375,7 @@ function addCustomStyles() {
 		#segmented-dislike-button yt-icon,
 		dislike-button-view-model yt-icon,
 		dislike-button-view-model .ytIconWrapperHost {
-			content: url('${browser.runtime.getURL('/images/dislike.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/dislike.png')}') !important;
 			filter: contrast(0);
 			opacity: 0.66;
 			height: 17px !important;
@@ -1397,7 +1398,7 @@ function addCustomStyles() {
 		ytd-comment-action-buttons-renderer #like-button yt-icon,
 		ytd-toggle-button-renderer#like-button yt-icon,
 		ytd-toggle-button-renderer#like-button .ytIconWrapperHost > span {
-			content: url('${browser.runtime.getURL('/images/like.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/like.png')}') !important;
 			filter: contrast(0);
 			opacity: 0.66;
 			height: 17px !important;
@@ -1408,7 +1409,7 @@ function addCustomStyles() {
 		ytd-comment-action-buttons-renderer #dislike-button yt-icon,
 		ytd-toggle-button-renderer#dislike-button yt-icon,
 		ytd-toggle-button-renderer#dislike-button .ytIconWrapperHost > span {
-			content: url('${browser.runtime.getURL('/images/dislike.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/dislike.png')}') !important;
 			filter: contrast(0);
 			opacity: 0.66;
 			height: 17px !important;
@@ -1423,7 +1424,7 @@ function addCustomStyles() {
 		ytd-toggle-button-renderer#like-button button[aria-pressed="true"] .ytIconWrapperHost > span,
 		#segmented-like-button button[aria-pressed="true"] yt-icon,
 		like-button-view-model button[aria-pressed="true"] yt-icon {
-			content: url('${browser.runtime.getURL('/images/like-pressed.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/like-pressed.png')}') !important;
 			filter: contrast(1);
 			opacity: 1;
 		}
@@ -1436,7 +1437,7 @@ function addCustomStyles() {
 		ytd-toggle-button-renderer#dislike-button button[aria-pressed="true"] .ytIconWrapperHost > span,
 		#segmented-dislike-button button[aria-pressed="true"] yt-icon,
 		dislike-button-view-model button[aria-pressed="true"] .ytIconWrapperHost {
-			content: url('${browser.runtime.getURL('/images/dislike-pressed.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/dislike-pressed.png')}') !important;
 			filter: contrast(1);
 			opacity: 1;
 		}
@@ -1465,11 +1466,11 @@ function addCustomStyles() {
 		classicLikesIconColorsExtra: () => `
 		/* TOP BUTTONS - LIKE: PRESSED */
 		like-button-view-model button[aria-pressed="true"] yt-icon {
-			content: url('${browser.runtime.getURL('/images/like-pressed-old.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/like-pressed-old.png')}') !important;
 			filter: contrast(1);
 		}
 		dislike-button-view-model button[aria-pressed="true"] .ytIconWrapperHost {
-			content: url('${browser.runtime.getURL('/images/dislike-pressed-old.png')}') !important;
+			content: url('${chrome.runtime.getURL('/images/dislike-pressed-old.png')}') !important;
 			filter: contrast(1);
 		}
 		`,
@@ -1493,13 +1494,13 @@ function addCustomStyles() {
 			display: none;
 		}
 		#end ytd-button-renderer:first-child .ytSpecButtonShapeNextIcon {
-			content: url('${browser.runtime.getURL('/images/old-upload.svg')}') !important;
+			content: url('${chrome.runtime.getURL('/images/old-upload.svg')}') !important;
 			filter: contrast(0.25);
 			height: 20px;
 			width: 17px;
 		}
 		ytd-masthead[dark] #end ytd-button-renderer:first-child .ytSpecButtonShapeNextIcon {
-			content: url('${browser.runtime.getURL('/images/old-upload-dark.svg')}') !important;
+			content: url('${chrome.runtime.getURL('/images/old-upload-dark.svg')}') !important;
 			filter: contrast(1);
 			height: 20px;
 			width: 17px;
@@ -1680,7 +1681,7 @@ function addCustomStyles() {
 		}
 		#segmented-like-button button[aria-pressed="false"] lottie-component,
 		like-button-view-model button[aria-pressed="false"] lottie-component {
-			content: url('${browser.runtime.getURL('/images/like-default-filled.svg')}') !important;
+			content: url('${chrome.runtime.getURL('/images/like-default-filled.svg')}') !important;
 			filter: invert(62%) sepia(0%) saturate(655%) hue-rotate(171deg) brightness(92%) contrast(85%);
 		}
 		/* Like pressed */
@@ -2151,28 +2152,28 @@ function addCustomStyles() {
 			transform: translate(0);
 		}
 		#placeholder-area.ytd-comment-simplebox-renderer::before {
-			content: url('${browser.runtime.getURL('/images/comment-corner-placeholder.svg')}');
+			content: url('${chrome.runtime.getURL('/images/comment-corner-placeholder.svg')}');
 			position: absolute;
 			left: -12px;
 			top: -1px;
 			z-index: 1;
 		}
 		#commentbox #creation-box::before {
-			content: url('${browser.runtime.getURL('/images/comment-corner.svg')}');
+			content: url('${chrome.runtime.getURL('/images/comment-corner.svg')}');
 			position: absolute;
 			left: -12px;
 			top: -1px;
 			z-index: 1;
 		}
 		html[dark] #placeholder-area.ytd-comment-simplebox-renderer::before {
-			content: url('${browser.runtime.getURL('/images/comment-corner-placeholder-dark.svg')}');
+			content: url('${chrome.runtime.getURL('/images/comment-corner-placeholder-dark.svg')}');
 			position: absolute;
 			left: -12px;
 			top: -1px;
 			z-index: 1;
 		}
 		html[dark] #commentbox #creation-box::before {
-			content: url('${browser.runtime.getURL('/images/comment-corner-dark.svg')}');
+			content: url('${chrome.runtime.getURL('/images/comment-corner-dark.svg')}');
 			position: absolute;
 			left: -12px;
 			top: -1px;
@@ -2667,34 +2668,21 @@ function addCustomStyles() {
 
 	const customStyle = document.createElement('style');
 	customStyle.id = 'redux-style';
-	//added as a text node on purpose: setting textContent from a content script would make the sheet extension-owned (opaque to the page)
-	customStyle.appendChild(document.createTextNode(mergeOptions()));
+	customStyle.textContent = mergeOptions();
 	document.documentElement.append(customStyle);
 
 	if (reduxSettings.favicon != 3) changeFavicon(reduxSettings.favicon);
 	if (reduxSettings.oldIcons) changeIcons();
 }
 
-/* YouTube picks its icon set from this experiment flag while it boots, so the flag has to be flipped
-   before the app starts. The page object is reached through Firefox's wrappedJSObject, no script injection needed. */
+/* YouTube picks its icon set from an experiment flag while it boots. Only the page's world can reach that flag,
+   so page-bridge.js flips it. */
 function changeIcons() {
-	const page = window.wrappedJSObject;
-	const deadline = Date.now() + 15000;
-	const disableSystemIcons = () => {
-		const flags = page.yt?.config_?.EXPERIMENT_FLAGS;
-		if (!flags) return false;
-		flags.kevlar_system_icons = false;
-		return true;
-	};
-
-	if (disableSystemIcons()) return;
-	const changeFlags = setInterval(() => {
-		if (disableSystemIcons() || Date.now() > deadline) clearInterval(changeFlags);
-	}, 10);
+	document.dispatchEvent(new CustomEvent('redux-old-icons'));
 }
 
 function changeFavicon(iconNumber) {
-	const iconUrl = browser.runtime.getURL(`/images/favicon${iconNumber}.${iconNumber == 1 ? 'ico' : 'png'}`);
+	const iconUrl = chrome.runtime.getURL(`/images/favicon${iconNumber}.${iconNumber == 1 ? 'ico' : 'png'}`);
 	const apply = () => {
 		const shortcutIcon = document.querySelector('link[rel="shortcut icon"]');
 		if (!shortcutIcon) return false;

@@ -237,8 +237,8 @@ button, input, select, textarea {
 	border-color: var(--focus);
 }
 
-/* Firefox has no native <input switch>, so switches are checkboxes with role="switch" drawn here.
-   The thumb is a background image because Firefox doesn't render pseudo-elements on inputs. */
+/* There is no native switch input in Chrome, so switches are checkboxes with role="switch" drawn here.
+   The thumb is a background image, which needs no pseudo-elements on the input. */
 .switch {
 	appearance: none;
 	flex: none;

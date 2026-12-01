@@ -20,7 +20,7 @@ let reduxLanguage = 'en';
 /* 'auto' follows the given hint (e.g. the page language) and falls back to the browser's UI language. */
 function resolveLanguage(choice, hint) {
 	if (choice && choice !== 'auto' && reduxMessages[choice]) return choice;
-	const candidate = String(hint || browser.i18n.getUILanguage() || navigator.language || 'en').toLowerCase();
+	const candidate = String(hint || chrome.i18n.getUILanguage() || navigator.language || 'en').toLowerCase();
 	return /^(id|in)\b/.test(candidate) ? 'id' : 'en';
 }
 

@@ -43,6 +43,21 @@ function setText(element, text) {
 	if (element && element.textContent !== text) element.textContent = text;
 }
 
+/* Asks page-bridge.js, which runs in the page's world, for something only YouTube's objects can tell or do.
+   Its listener runs inside dispatchEvent, so any reply (a 'redux-reply' event on the same target) has arrived
+   by the time this returns. */
+function callPage(target, type, detail = '') {
+	let reply;
+	const listener = event => { reply = event.detail; };
+	target.addEventListener('redux-reply', listener);
+	try {
+		target.dispatchEvent(new CustomEvent(type, { detail }));
+	} finally {
+		target.removeEventListener('redux-reply', listener);
+	}
+	return reply;
+}
+
 /* Same as setText, for elements that YouTube or another extension (e.g. Return YouTube Dislike) writes to as
    well. If the text keeps getting replaced, the element is left alone until the next navigation rather than
    fought over. */
@@ -169,7 +184,7 @@ function isFullscreen() {
 let playerResizeObserver;
 let playerResizeTarget = null;
 let playerSyncQueued = false;
-const lastPlayerSync = { width: 0, height: 0, attempts: 0, time: 0 };
+let playerSyncReset = false; //lets the next sync try again after a navigation
 
 /* YouTube's player lays itself out for the size it believes it has, which isn't the size the small player
    styles give it. Tells the player its real size and limits the playlist panel to the player's height. */
@@ -195,24 +210,10 @@ function syncPlayerSize() {
 		reduxAlignElement.replaceChildren(document.createTextNode(calcInner));
 	}
 
-	const now = Date.now();
-	if (lastPlayerSync.width !== width || lastPlayerSync.height !== height || now - lastPlayerSync.time > 2000) {
-		Object.assign(lastPlayerSync, { width, height, attempts: 0 });
-	}
-	try {
-		const player = document.querySelector('#movie_player')?.wrappedJSObject;
-		if (typeof player?.setInternalSize !== 'function') return;
-		const current = typeof player.getPlayerSize === 'function' ? player.getPlayerSize() : null;
-		const matches = current && Math.abs(current.width - width) <= 1 && Math.abs(current.height - height) <= 1;
-		//the attempts limit keeps this from fighting the player in a loop if it never reports the requested size
-		if (!matches && lastPlayerSync.attempts < 5) {
-			lastPlayerSync.attempts++;
-			lastPlayerSync.time = now;
-			player.setInternalSize(width, height);
-		}
-	} catch (error) {
-		log(error, true);
-	}
+	const player = document.querySelector('#movie_player');
+	if (!player) return;
+	callPage(player, 'redux-player-size', JSON.stringify({ width, height, reset: playerSyncReset }));
+	playerSyncReset = false;
 }
 
 function schedulePlayerSync() {
@@ -239,7 +240,7 @@ function watchPlayerSize() {
 		document.addEventListener('fullscreenchange', schedulePlayerSync);
 		flags.playerListenersAdded = true;
 	}
-	lastPlayerSync.attempts = 0;
+	playerSyncReset = true;
 	schedulePlayerSync();
 }
 
@@ -498,25 +499,26 @@ function trimViews() {
 	track('views', views, TEXT_CHANGES, trimViews);
 }
 
-/* Finds one of the buttons below the player (Save, Thanks, ...) through YouTube's own data.
-   YouTube places some of them (e.g. Share) either among the flexible or the top-level buttons. */
-function findFlexibleButton(iconNames) {
+/* The icon names of the buttons below the player, read from YouTube's own data by page-bridge.js. */
+function readMenuIcons(menu) {
 	try {
-		const menu = document.querySelector('#above-the-fold ytd-menu-renderer');
-		const data = menu?.wrappedJSObject?.data;
-		const lists = [
-			[data?.flexibleItems, '#flexible-item-buttons', item => item?.menuFlexibleItemRenderer?.topLevelButton?.buttonViewModel?.iconName],
-			[data?.topLevelButtons, '#top-level-buttons-computed', item => item?.buttonViewModel?.iconName]
-		];
-		for (const [items, container, iconOf] of lists) {
-			const buttons = menu?.querySelector(container)?.children;
-			if (!items || !buttons) continue;
-			for (let i = 0; i < items.length; i++) {
-				if (iconNames.includes(iconOf(items[i]))) return buttons[i] || null;
-			}
-		}
+		return JSON.parse(callPage(menu, 'redux-menu-icons') ?? 'null');
 	} catch (error) {
 		log(error, true);
+		return null;
+	}
+}
+
+/* Finds one of the buttons below the player (Save, Thanks, ...) by its icon in YouTube's data.
+   YouTube places some of them (e.g. Share) either among the flexible or the top-level buttons. */
+function findFlexibleButton(menu, icons, iconNames) {
+	if (!menu || !icons) return null;
+	const lists = [[icons.flexible, '#flexible-item-buttons'], [icons.topLevel, '#top-level-buttons-computed']];
+	for (const [names, container] of lists) {
+		const buttons = menu.querySelector(container)?.children;
+		if (!names || !buttons) continue;
+		const index = names.findIndex(name => iconNames.includes(name));
+		if (index >= 0) return buttons[index] || null;
 	}
 	return null;
 }
@@ -530,19 +532,22 @@ function hideButton(key, button) {
 }
 
 function updateFlexibleButtons() {
+	const menu = document.querySelector('#above-the-fold ytd-menu-renderer');
+	const icons = menu && readMenuIcons(menu); //read once for all the lookups below
+	const find = iconNames => findFlexibleButton(menu, icons, iconNames);
 	if (reduxSettings.hideThanks) {
-		hideButton('thanks', findFlexibleButton(FLEXIBLE_ICONS.thanks)
+		hideButton('thanks', find(FLEXIBLE_ICONS.thanks)
 			|| document.querySelector('#above-the-fold path[d^="M16.25 2A6.7 6.7 0 0012 3.509"]')?.closest('#flexible-item-buttons > *')
 			|| null);
 	}
 	if (reduxSettings.hideShareButton) {
-		hideButton('share', findFlexibleButton(FLEXIBLE_ICONS.share));
+		hideButton('share', find(FLEXIBLE_ICONS.share));
 	}
 	if (reduxSettings.hideClipButton) {
-		hideButton('clip', findFlexibleButton(FLEXIBLE_ICONS.clip));
+		hideButton('clip', find(FLEXIBLE_ICONS.clip));
 	}
 	if (reduxSettings.altStrings) {
-		setContestedText(findFlexibleButton(FLEXIBLE_ICONS.save)?.querySelector(BUTTON_TEXT), t('addTo'));
+		setContestedText(find(FLEXIBLE_ICONS.save)?.querySelector(BUTTON_TEXT), t('addTo'));
 	}
 }
 

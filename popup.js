@@ -10,7 +10,7 @@ const languageSelect = document.querySelector('select[name="language"]');
 const restoreDialog = document.querySelector('#restore-dialog');
 let currentSettings;
 
-document.querySelector('#version').textContent = `v${browser.runtime.getManifest().version}`;
+document.querySelector('#version').textContent = `v${chrome.runtime.getManifest().version}`;
 
 /* Controls that only apply while their parent setting is on; they sit in the .subsettings-container after its row. */
 function getSubsettings(setting) {
@@ -136,14 +136,14 @@ restoreDialog.addEventListener('close', async() => {
 	restoreDialog.returnValue = '';
 	if (choice !== 'restore') return;
 	await storage.clear();
-	const tabs = await browser.tabs.query({active: true, currentWindow: true});
-	if (tabs[0]) browser.tabs.reload(tabs[0].id);
+	const tabs = await chrome.tabs.query({active: true, currentWindow: true});
+	if (tabs[0]) chrome.tabs.reload(tabs[0].id);
 	window.close();
 });
 
 //export/import config
 document.querySelector('#export-config').addEventListener('click', () => {
-	browser.tabs.create({ url: './config.html' });
+	chrome.tabs.create({ url: './config.html' });
 });
 
 /* Visibility switches are on while the feature is shown, so they store the inverse (hide*) of their state. */

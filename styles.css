@@ -537,7 +537,7 @@ html:not([dark]) ytd-author-comment-badge-renderer[creator] {
 }
 ytd-button-renderer.redux-moved-info:first-of-type yt-icon,
 #above-the-fold #flexible-item-buttons > *:last-child yt-icon {
-    content: url('moz-extension://__MSG_@@extension_id__/images/plus.svg');
+    content: url('chrome-extension://__MSG_@@extension_id__/images/plus.svg');
 }
 ytd-button-renderer.redux-moved-info:first-of-type yt-icon-button#button {
     padding: 9px !important;

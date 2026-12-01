@@ -1,6 +1,6 @@
 function handleChangelog() {
 	const changelogHeader = document.querySelector('#youtube-redux-header');
-	const { name, version } = browser.runtime.getManifest();
+	const { name, version } = chrome.runtime.getManifest();
 	if (!changelogHeader) return;
 	if (window.location.href.includes('#install')) {
 		changelogHeader.innerText = t('changelogInstalled', name);

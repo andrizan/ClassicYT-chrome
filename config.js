@@ -84,17 +84,25 @@ function importConfig(data) {
 	return true;
 }
 
-//export to file
+//export to file: the save dialog of the page itself, so no downloads permission is needed
 document.querySelector('#export-file-button').addEventListener('click', async() => {
-	const granted = await browser.permissions.request({ permissions: ['downloads'] });
-	if (granted) {
-		browser.downloads.download({
-			url: URL.createObjectURL(new Blob([exportArea.value], { type: "application/json" })),
-			filename: `ClassicYT_config_${new Date().toISOString().replaceAll(":", "-")}.json`,
-			saveAs: true
+	const filename = `ClassicYT_config_${new Date().toISOString().replaceAll(":", "-")}.json`;
+	const file = new Blob([exportArea.value], { type: "application/json" });
+	try {
+		const handle = await window.showSaveFilePicker({
+			suggestedName: filename,
+			types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
 		});
-	} else {
-		showAlert(t('alertPermissionDenied'));
+		const writable = await handle.createWritable();
+		await writable.write(file);
+		await writable.close();
+		showAlert(t('alertSavedFile'));
+	} catch (error) {
+		if (error.name === 'AbortError') return; //the dialog was cancelled
+		//file picker unavailable (e.g. blocked by policy): fall back to a regular download
+		const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: filename });
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 	}
 });
 

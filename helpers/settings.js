@@ -1,5 +1,5 @@
 /* Settings model shared by the content scripts and the extension pages (popup, config, changelog). */
-const storage = browser.storage.sync;
+const storage = chrome.storage.sync;
 
 const defaultSettings = {
 	"completedSettingsTutorial": false,
