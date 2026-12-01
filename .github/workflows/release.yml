@@ -1,45 +1,80 @@
 name: Release
 
-# Pushing a tag v<manifest version> checks and packages the extension, then attaches the ZIP to a GitHub release
-# whose notes are the version's entry in changelog.html.
-# The same ZIP is what gets uploaded to the Chrome Web Store by hand
-# (Developer Dashboard -> ClassicYT -> Package -> Upload new package).
+# Pushing a tag v<manifest version> runs:
+#   check     - the tag has to match the version in manifest.json
+#   ci        - the CI workflow (build, Trivy, CodeQL); a failed scan stops the release here
+#   release   - attaches the ZIP built by ci to a GitHub release, with the version's changelog entry as notes
+#   webstore  - uploads the same ZIP to the Chrome Web Store and submits it for review (.github/scripts/cws.mjs)
+# The webstore job runs in the 'chrome-web-store' environment, which holds its settings (see README). Without them it
+# skips the upload, e.g. for the first version, which has to be uploaded in the Developer Dashboard.
+# A failed upload can be retried with "Re-run failed jobs".
 
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
 
       - name: Check the tag
+        id: version
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          version="$(node -p "require('./manifest.json').version")"
+          version="$(jq -r .version manifest.json)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){0,3}$'; then
+            echo "::error::Invalid manifest version '$version'"
+            exit 1
+          fi
           if [ "$REF_NAME" != "v$version" ]; then
             echo "::error::Tag $REF_NAME does not match the manifest version $version"
             exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Package
-        id: package
-        run: node .github/scripts/package.mjs
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+  release:
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false # nothing to cache, and a release must not restore a cache
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: classicyt
+          path: dist
 
       - name: Release notes
         run: node .github/scripts/release-notes.mjs "$VERSION" "$RUNNER_TEMP/notes.md"
@@ -47,10 +82,48 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          FILE: ${{ steps.package.outputs.file }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          file="dist/classicyt-$VERSION.zip"
           if gh release view "v$VERSION" > /dev/null 2>&1; then
-            gh release upload "v$VERSION" "$FILE" --clobber
+            gh release upload "v$VERSION" "$file" --clobber
           else
-            gh release create "v$VERSION" "$FILE" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+            gh release create "v$VERSION" "$file" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
           fi
+
+  webstore:
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    environment: chrome-web-store
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for Workload Identity Federation (no stored Google key)
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false # nothing to cache, and a release must not restore a cache
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: classicyt
+          path: dist
+
+      - name: Upload to the Chrome Web Store and submit for review
+        env:
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          CWS_PUBLISH_TYPE: ${{ vars.CWS_PUBLISH_TYPE }}
+          CWS_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: node .github/scripts/cws.mjs "dist/classicyt-$VERSION.zip"

@@ -1,0 +1,10 @@
+name: ClassicYT CodeQL config
+
+# The default queries plus the extended security queries.
+queries:
+  - uses: security-extended
+
+# A false positive that blocks the release (see .github/scripts/sarif-gate.mjs) can be excluded here, e.g.:
+# query-filters:
+#   - exclude:
+#       id: js/rule-id
