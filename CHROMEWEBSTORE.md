@@ -111,7 +111,8 @@ https://github.com/andrizan/ClassicYT-chrome/blob/master/PRIVACY.md (source: [`P
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 3.16.2 | 2026-12-01 | First Chrome (Manifest V3) build | Draft |
+| 3.16.2 | 2026-12-01 | First Chrome (Manifest V3) build | Published |
+| 3.16.3 | 2026-12-22 | Adapted to YouTube's new video details and sidebar | Draft |
 
 ## Review Notes
 
